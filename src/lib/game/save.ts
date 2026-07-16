@@ -23,12 +23,52 @@ export function loadSave(): SaveState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const data = JSON.parse(raw) as SaveState;
-    if (data.version !== SAVE_VERSION) return null;
-    return data;
+    return sanitizeSave(JSON.parse(raw));
   } catch {
     return null;
   }
+}
+
+const clampMin = (n: unknown, min: number): number =>
+  Number.isFinite(n) ? Math.max(min, n as number) : min;
+
+const toLevel = (n: unknown): number =>
+  Number.isFinite(n) ? Math.max(0, Math.floor(n as number)) : 0;
+
+function sanitizeSave(data: unknown): SaveState | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const d = data as Record<string, unknown>;
+  if (d.version !== SAVE_VERSION) return null;
+
+  const planet = d.planet as Record<string, unknown> | undefined;
+  const player = d.player as Record<string, unknown> | undefined;
+  if (typeof planet !== 'object' || planet === null) return null;
+  if (typeof player !== 'object' || player === null) return null;
+
+  const massTotal = clampMin(planet.massTotal, 0);
+  const massRemaining = Math.min(clampMin(planet.massRemaining, 0), massTotal);
+
+  const upgrades = (player.upgrades ?? {}) as Record<string, unknown>;
+
+  return {
+    planet: {
+      seed: clampMin(planet.seed, 0),
+      type: 'terran',
+      resource: 'metals',
+      richness: clampMin(planet.richness, 0),
+      massTotal,
+      massRemaining,
+    },
+    player: {
+      resources: clampMin(player.resources, 0),
+      upgrades: {
+        drillPower: toLevel(upgrades.drillPower),
+        drone: toLevel(upgrades.drone),
+      },
+    },
+    lastSeen: Math.min(clampMin(d.lastSeen, 0), Date.now()),
+    version: SAVE_VERSION,
+  };
 }
 
 export function writeSave(planet: PlanetState, player: PlayerState): void {

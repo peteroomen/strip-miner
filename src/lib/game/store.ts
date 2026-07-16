@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { generatePlanet, type PlanetState } from './planet';
 import { applyOfflineProgress, loadSave, type PlayerState } from './save';
-import { getTapPower, upgradeCost, type UpgradeId } from './upgrades';
+import { getDroneRate, getTapPower, upgradeCost, type UpgradeId } from './upgrades';
 
 export interface FloatingEntry {
   id: number;
@@ -79,6 +79,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const newSeed = (Math.random() * 1_000_000) | 0;
       set({ planet: generatePlanet(newSeed) });
     }, 500);
+
+    setTimeout(() => {
+      set({ isWarping: false });
+    }, 1200);
   },
 
   removeFloatingNumber: (id) => {
@@ -100,7 +104,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { planet, player } = get();
     if (planet.massRemaining <= 0) return;
 
-    const droneRate = player.upgrades.drone;
+    const droneRate = getDroneRate(player.upgrades.drone);
     if (droneRate === 0) return;
 
     const mined = droneRate * dt;

@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Application, Sprite } from 'pixi.js';
 
 import type { PlanetDescriptor } from '@/lib/game/planet';
@@ -35,6 +29,7 @@ export const PixelPlanet = forwardRef<PlanetHandle, Props>(function PixelPlanet(
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFlashing, setIsFlashing] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -62,50 +57,59 @@ export const PixelPlanet = forwardRef<PlanetHandle, Props>(function PixelPlanet(
     // Capture the container element so the cleanup closure holds the same ref
     const container = containerRef.current;
 
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      setWebglFailed(true);
+      return;
+    }
+
     (async () => {
-      const newApp = new Application();
-      await newApp.init({
-        width: displaySize,
-        height: displaySize,
-        backgroundAlpha: 0,
-        antialias: false,
-        resolution: 1,
-      });
+      try {
+        const newApp = new Application();
+        await newApp.init({
+          width: displaySize,
+          height: displaySize,
+          backgroundAlpha: 0,
+          antialias: false,
+          resolution: 1,
+        });
 
-      if (destroyed) {
-        newApp.destroy(true);
-        return;
-      }
+        if (destroyed) {
+          newApp.destroy(true);
+          return;
+        }
 
-      app = newApp;
-      const canvas = app.canvas as HTMLCanvasElement;
-      canvas.style.imageRendering = 'pixelated';
-      canvas.style.display = 'block';
-      canvas.style.width = `${displaySize}px`;
-      canvas.style.height = `${displaySize}px`;
+        app = newApp;
+        const canvas = app.canvas as HTMLCanvasElement;
+        canvas.style.imageRendering = 'pixelated';
+        canvas.style.display = 'block';
+        canvas.style.width = `${displaySize}px`;
+        canvas.style.height = `${displaySize}px`;
 
-      container?.appendChild(canvas);
+        container?.appendChild(canvas);
 
-      planet = createAnimatedPlanet(app, descriptor, INTERNAL_SIZE, INTERNAL_PIXELS);
-      const sprite = new Sprite(planet.texture);
-      sprite.width = displaySize;
-      sprite.height = displaySize;
-      app.stage.addChild(sprite);
+        planet = createAnimatedPlanet(app, descriptor, INTERNAL_SIZE, INTERNAL_PIXELS);
+        const sprite = new Sprite(planet.texture);
+        sprite.width = displaySize;
+        sprite.height = displaySize;
+        app.stage.addChild(sprite);
 
-      let prev = performance.now();
-      const tick = (now: number) => {
-        if (destroyed) return;
-        const dt = Math.min((now - prev) / 1000, 0.05);
-        prev = now;
+        let prev = performance.now();
+        const tick = (now: number) => {
+          if (destroyed) return;
+          const dt = Math.min((now - prev) / 1000, 0.05);
+          prev = now;
 
-        const { planet: ps } = useGameStore.getState();
-        const depletion = ps.massTotal > 0 ? 1 - ps.massRemaining / ps.massTotal : 1;
-        const { seaLevel, huskBlend } = depletionToUniforms(depletion);
-        planet!.update(dt, seaLevel, huskBlend);
+          const { planet: ps } = useGameStore.getState();
+          const depletion = ps.massTotal > 0 ? 1 - ps.massRemaining / ps.massTotal : 1;
+          const { seaLevel, huskBlend } = depletionToUniforms(depletion);
+          planet!.update(dt, seaLevel, huskBlend);
 
+          rafId = requestAnimationFrame(tick);
+        };
         rafId = requestAnimationFrame(tick);
-      };
-      rafId = requestAnimationFrame(tick);
+      } catch {
+        if (!destroyed) setWebglFailed(true);
+      }
     })();
 
     return () => {
@@ -129,6 +133,17 @@ export const PixelPlanet = forwardRef<PlanetHandle, Props>(function PixelPlanet(
     onTap(e.clientX, e.clientY);
     navigator.vibrate?.(50);
   };
+
+  if (webglFailed) {
+    return (
+      <div
+        className="flex items-center justify-center text-center font-mono text-xs p-6"
+        style={{ width: displaySize, height: displaySize, color: '#7f708a', background: '#0a0a12' }}
+      >
+        This game needs WebGL2 — please update your browser or enable hardware acceleration.
+      </div>
+    );
+  }
 
   return (
     <div

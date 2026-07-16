@@ -6,7 +6,10 @@ export function OrientationGate({ children }: { children: React.ReactNode }) {
   const [isPortrait, setIsPortrait] = useState(false);
 
   useEffect(() => {
-    const check = () => setIsPortrait(window.innerWidth < window.innerHeight);
+    const check = () =>
+      setIsPortrait(
+        window.innerWidth < window.innerHeight && window.matchMedia('(pointer: coarse)').matches,
+      );
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);

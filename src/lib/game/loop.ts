@@ -28,14 +28,23 @@ export function startLoop(): () => void {
     }
   }, 50);
 
-  const handleUnload = () => {
+  const saveNow = () => {
     const { planet, player } = useGameStore.getState();
     writeSave(planet, player);
   };
-  window.addEventListener('beforeunload', handleUnload);
+
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') saveNow();
+  };
+
+  window.addEventListener('beforeunload', saveNow);
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 
   return () => {
     clearInterval(intervalId);
-    window.removeEventListener('beforeunload', handleUnload);
+    window.removeEventListener('beforeunload', saveNow);
+    window.removeEventListener('pagehide', saveNow);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
 }

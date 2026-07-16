@@ -15,6 +15,7 @@ const PLANET_SIZE = 300;
 
 export function Game() {
   const planetRef = useRef<PlanetHandle>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const tap = useGameStore((s) => s.tap);
   const init = useGameStore((s) => s.init);
   const planet = useGameStore((s) => s.planet);
@@ -32,7 +33,8 @@ export function Game() {
 
   const handleTap = useCallback(
     (x: number, y: number) => {
-      const gain = tap(x, y);
+      const rect = panelRef.current?.getBoundingClientRect();
+      const gain = tap(x - (rect?.left ?? 0), y - (rect?.top ?? 0));
       if (gain > 0) {
         planetRef.current?.flash();
         planetRef.current?.shake();
@@ -57,7 +59,7 @@ export function Game() {
         )}
 
         {/* Left panel: planet */}
-        <div className="flex-1 flex items-center justify-center relative">
+        <div ref={panelRef} className="flex-1 flex items-center justify-center relative">
           <PixelPlanet
             key={planet.seed}
             ref={planetRef}
@@ -69,10 +71,7 @@ export function Game() {
         </div>
 
         {/* Right panel: HUD */}
-        <div
-          className="w-64 flex flex-col gap-4 p-5 border-l"
-          style={{ borderColor: '#1a1a2e' }}
-        >
+        <div className="w-64 flex flex-col gap-4 p-5 border-l" style={{ borderColor: '#1a1a2e' }}>
           {/* Title */}
           <div>
             <h1 className="font-mono text-xs uppercase tracking-[0.25em] text-[#484a77]">
